@@ -1,22 +1,23 @@
 # Skill Kids
 
-Kid-safe structured learning hub. Parents assign step-by-step skill paths; children earn stars, badges, avatar items and family rewards.
+A safe learning app for families. Parents choose step-by-step skill paths; children earn stars, badges, avatar items and family rewards. Made by Ndu Apps. Live at https://skillkids.nduapps.com
 
-Phase 2: installable offline web app with Google sign-in for parents and family sync between phones (Firebase free Spark plan).
-
-Sample parent PIN: 0000 (change it in Children & settings).
+Works offline. Parents can sign in with Google to back up and share progress between phones (Firebase free Spark plan).
 
 ## Files
 
 - index.html: the whole app
-- firebase-config.js: your Firebase project settings (fill in once)
-- firestore.rules: security rules to paste into Firebase (kept here for your records)
-- manifest.webmanifest: name, colours and icons for installing
+- get.html: the public page about the app, for Google Search
+- privacy.html and delete-data.html: privacy policy and how to delete data
+- firebase-config.js: your Firebase project settings. Never replace this file.
+- firebase/ and fonts/: the sign-in code and the fonts, kept here so children's phones do not fetch them from other companies
+- firestore.rules: security rules to paste into Firebase
+- manifest.webmanifest and icons: for installing
 - sw.js: makes the app work offline
-- icon-192.png, icon-512.png, icon-maskable-512.png, apple-touch-icon.png: app icons
+- sitemap.xml and robots.txt: for Google Search
 
 ## Publishing an update
 
-1. Upload the changed files to this repository.
-2. In sw.js, change VERSION (for example skillkids-v1.1.0 to skillkids-v1.1.1) and upload sw.js too.
-3. Phones pick up the new version the next time the app is opened with internet (sometimes it takes a second open).
+1. Upload the changed files.
+2. Change the version in two places: APP_VERSION in index.html and VERSION in sw.js.
+3. Phones pick up the new version the next time the app is opened with internet.
