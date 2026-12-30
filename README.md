@@ -7,6 +7,7 @@ Works offline. Parents can sign in with Google to back up and share progress bet
 ## Files
 
 - index.html: the whole app
+- lessons.js: the short lessons shown before each quiz
 - get.html: the public page about the app, for Google Search
 - privacy.html and delete-data.html: privacy policy and how to delete data
 - firebase-config.js: your Firebase project settings. Never replace this file.
