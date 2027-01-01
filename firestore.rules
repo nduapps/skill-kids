@@ -1,5 +1,5 @@
 rules_version = '2';
-// Skill Kids security rules, version 1.6: each family can only see and change its own data.
+// Skill Kids security rules, version 1.7.1: each family can only see and change its own data.
 service cloud.firestore {
   match /databases/{database}/documents {
     function me() { return request.auth.uid; }
@@ -8,27 +8,44 @@ service cloud.firestore {
       return signedIn() && me() in get(/databases/$(database)/documents/families/$(fid)).data.members;
     }
 
+    // No single record may grow without limit
+    function few(d, k, n) { return !(k in d) || d[k] == null || d[k].size() <= n; }
+    function familyOK(d) {
+      return d.keys().size() <= 40 && d.members.size() <= 6
+        && few(d, 'settings', 40) && few(d, 'names', 20) && few(d, 'kidOrder', 100)
+        && few(d, 'rewards', 300) && few(d, 'claims', 300) && few(d, 'custom', 300) && few(d, 'tasks', 100)
+        && few(d, 'inviteCode', 12) && few(d, 'joinCode', 12) && few(d, 'pinH', 200);
+    }
+    function kidOK(d) {
+      return d.keys().size() <= 80 && few(d, 'name', 100) && few(d, 'gn', 100) && few(d, 'bday', 20) && few(d, 'id', 80)
+        && few(d, 'log', 2000) && few(d, 'assigned', 1000) && few(d, 'pending', 2000) && few(d, 'owned', 200)
+        && few(d, 'miss', 200) && few(d, 'daily', 200) && few(d, 'done', 1000);
+    }
+
     // Which family each parent belongs to
     match /users/{uid} {
       allow read, delete: if signedIn() && me() == uid;
       allow create, update: if signedIn() && me() == uid
-        && request.resource.data.keys().hasOnly(['fid']) && request.resource.data.fid is string;
+        && request.resource.data.keys().hasOnly(['fid']) && request.resource.data.fid is string && request.resource.data.fid.size() <= 60;
     }
 
     match /families/{fid} {
       allow create: if signedIn()
         && request.resource.data.owner == me()
-        && request.resource.data.members == [me()];
+        && request.resource.data.members == [me()]
+        && familyOK(request.resource.data);
       allow read: if signedIn() && me() in resource.data.members;
-      allow update: if signedIn() && (
+      allow update: if signedIn() && familyOK(request.resource.data) && (
         // a parent in the family: may change anything except who owns it.
         // Nobody can add another person; a parent can leave, and the owner can take someone out.
+        // Either way, an invitation that has not been used must be cancelled in the same step.
         (me() in resource.data.members
           && request.resource.data.owner == resource.data.owner
           && resource.data.owner in request.resource.data.members
           && (request.resource.data.members == resource.data.members
-            || request.resource.data.members == resource.data.members.removeAll([me()])
-            || (me() == resource.data.owner && resource.data.members.hasAll(request.resource.data.members))))
+            || (request.resource.data.get('inviteCode', null) == null
+              && (request.resource.data.members == resource.data.members.removeAll([me()])
+                || (me() == resource.data.owner && resource.data.members.hasAll(request.resource.data.members))))))
         ||
         // a new parent joining with the current invite code, less than 7 days old and not yet used: may only add themselves
         (!(me() in resource.data.members)
@@ -46,19 +63,22 @@ service cloud.firestore {
 
       // the children's progress and scrapbook photos
       match /kids/{id} {
-        allow read, write: if isMember(fid);
+        allow read, delete: if isMember(fid);
+        allow create, update: if isMember(fid) && kidOK(request.resource.data);
       }
       match /photos/{id} {
         allow read, delete: if isMember(fid);
         allow create, update: if isMember(fid)
-          && request.resource.data.img is string && request.resource.data.img.size() < 500000;
+          && request.resource.data.img is string && request.resource.data.img.size() < 500000
+          && request.resource.data.keys().size() <= 12 && few(request.resource.data, 't', 300) && few(request.resource.data, 'd', 40);
       }
     }
 
     // Invite codes for a second parent
     match /invites/{code} {
       allow get: if signedIn();
-      allow create: if signedIn() && isMember(request.resource.data.fid);
+      allow create: if signedIn() && isMember(request.resource.data.fid)
+        && request.resource.data.keys().size() <= 4 && code.size() <= 12;
       allow delete: if signedIn() && isMember(resource.data.fid);
     }
   }
